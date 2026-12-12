@@ -1,12 +1,14 @@
 import { Pool, neon, neonConfig } from "@neondatabase/serverless";
 
-const databaseUrl = process.env.DATABASE_URL || "postgresql://neondb_owner:npg_8PgtCcOoQVB6@ep-sweet-cell-bix915un-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require";
-
 // Pool for transactions and standard queries
 let pool: Pool | null = null;
 
 export function getPool(): Pool {
   if (!pool) {
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) {
+      throw new Error("DATABASE_URL environment variable is not set");
+    }
     pool = new Pool({ connectionString: databaseUrl });
   }
   return pool;
