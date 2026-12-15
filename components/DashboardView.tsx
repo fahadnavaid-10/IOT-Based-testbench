@@ -174,7 +174,7 @@ export default function DashboardView({
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-white font-mono">
-              {stats?.firmwareCount || 4}
+              {stats?.firmwareCount ?? 0}
             </span>
             <span className="text-xs text-amber-400 font-medium">
               Binaries Stored

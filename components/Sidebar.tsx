@@ -37,7 +37,7 @@ export default function Sidebar({ currentTab, onSelectTab, stats, userRole }: Si
       id: "nodes", 
       label: "Node Matrix", 
       icon: Cpu, 
-      count: stats?.nodes?.total_nodes || 11,
+      count: stats?.nodes?.total_nodes ?? 0,
       badgeColor: "bg-slate-800 text-slate-300"
     },
     { 
