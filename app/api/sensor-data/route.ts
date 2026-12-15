@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
       const fromDate = new Date(fromParam);
       if (!isNaN(fromDate.getTime())) {
         params.push(fromDate.toISOString());
-        conditions.push(`timestamp >= $${params.length}`);
+        conditions.push(`timestamp >= $${params.length}::timestamptz`);
       }
     } else if (range && range !== "all") {
       const intervalMap: Record<string, string> = {
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
       const toDate = new Date(toParam);
       if (!isNaN(toDate.getTime())) {
         params.push(toDate.toISOString());
-        conditions.push(`timestamp <= $${params.length}`);
+        conditions.push(`timestamp <= $${params.length}::timestamptz`);
       }
     }
 

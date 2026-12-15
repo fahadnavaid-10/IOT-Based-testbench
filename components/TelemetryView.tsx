@@ -30,14 +30,19 @@ interface TelemetryViewProps {
 type MetricOption = "all" | "temperature" | "humidity" | "light" | "battery";
 type TimeRangeOption = "1h" | "6h" | "24h" | "7d" | "30d" | "all" | "custom";
 
+function toLocalInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function TelemetryView({ nodes }: TelemetryViewProps) {
   const [selectedNode, setSelectedNode] = useState<string>("ALL");
   const [readings, setReadings] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [activeMetric, setActiveMetric] = useState<MetricOption>("all");
   const [timeRange, setTimeRange] = useState<TimeRangeOption>("24h");
-  const [customFrom, setCustomFrom] = useState<string>("");
-  const [customTo, setCustomTo] = useState<string>("");
+  const [customFrom, setCustomFrom] = useState<string>(() => toLocalInputValue(new Date(Date.now() - 24 * 60 * 60 * 1000)));
+  const [customTo, setCustomTo] = useState<string>(() => toLocalInputValue(new Date()));
 
   const fetchTelemetry = async () => {
     try {
@@ -47,8 +52,15 @@ export default function TelemetryView({ nodes }: TelemetryViewProps) {
       });
 
       if (timeRange === "custom") {
-        if (customFrom) params.set("from", new Date(customFrom).toISOString());
-        if (customTo) params.set("to", new Date(customTo).toISOString());
+        if (!customFrom && !customTo) return;
+        if (customFrom) {
+          const d = new Date(customFrom);
+          if (!isNaN(d.getTime())) params.set("from", d.toISOString());
+        }
+        if (customTo) {
+          const d = new Date(customTo);
+          if (!isNaN(d.getTime())) params.set("to", d.toISOString());
+        }
       } else {
         params.set("range", timeRange);
       }
@@ -66,6 +78,7 @@ export default function TelemetryView({ nodes }: TelemetryViewProps) {
 
   useEffect(() => {
     fetchTelemetry();
+    if (timeRange === "custom") return;
     const interval = setInterval(fetchTelemetry, 5000);
     return () => clearInterval(interval);
   }, [selectedNode, timeRange, customFrom, customTo]);
@@ -187,6 +200,13 @@ export default function TelemetryView({ nodes }: TelemetryViewProps) {
               className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-slate-200 text-xs focus:outline-none focus:border-cyan-500"
             />
           </label>
+          <button
+            type="button"
+            onClick={fetchTelemetry}
+            className="px-3 py-1 rounded-md bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors"
+          >
+            Apply
+          </button>
         </div>
       )}
 
