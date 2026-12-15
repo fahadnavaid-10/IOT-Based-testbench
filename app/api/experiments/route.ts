@@ -5,9 +5,18 @@ import { runExperimentScheduler } from "@/lib/scheduler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     await runExperimentScheduler();
+
+    const isAdmin = user.role === "admin";
+    const whereClause = isAdmin ? "" : "WHERE e.user_id = $1";
+    const params = isAdmin ? [] : [user.id];
 
     const experiments = await query(`
       SELECT 
@@ -26,9 +35,10 @@ export async function GET() {
       FROM experiments e
       LEFT JOIN users u ON e.user_id = u.id
       LEFT JOIN experiment_nodes en ON en.experiment_id = e.id
+      ${whereClause}
       GROUP BY e.id, u.full_name, u.email
       ORDER BY e.created_at DESC
-    `);
+    `, params);
 
     return NextResponse.json({ experiments });
   } catch (err: any) {
@@ -40,6 +50,9 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const contentType = req.headers.get("content-type") || "";
 
     let name = "";

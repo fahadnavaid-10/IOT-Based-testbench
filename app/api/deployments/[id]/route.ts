@@ -1,15 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
+import { getUserFromRequest } from "@/lib/auth";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const id = params.id;
 
     const deployment = await queryOne(`
       SELECT 
         d.*,
         e.name as experiment_name,
-        e.firmware_original_name
+        e.firmware_original_name,
+        e.user_id as owner_id
       FROM deployments d
       JOIN experiments e ON d.experiment_id = e.id
       WHERE d.id = $1
@@ -17,6 +24,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     if (!deployment) {
       return NextResponse.json({ error: "Deployment not found" }, { status: 404 });
+    }
+
+    if (user.role !== "admin" && deployment.owner_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const nodeStatuses = await query(
@@ -32,7 +43,23 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const id = params.id;
+    const deployment = await queryOne<{ owner_id: number | null }>(
+      `SELECT e.user_id as owner_id FROM deployments d JOIN experiments e ON d.experiment_id = e.id WHERE d.id = $1`,
+      [id]
+    );
+    if (!deployment) {
+      return NextResponse.json({ error: "Deployment not found" }, { status: 404 });
+    }
+    if (user.role !== "admin" && deployment.owner_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await req.json();
     const { nodeId, progress, status, errorMessage } = body;
 

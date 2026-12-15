@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query, queryOne } from "@/lib/db";
 import { runExperimentScheduler } from "@/lib/scheduler";
+import { getUserFromRequest } from "@/lib/auth";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const id = params.id;
     const exp = await queryOne(`
       SELECT 
@@ -22,6 +28,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     if (!exp) {
       return NextResponse.json({ error: "Experiment not found" }, { status: 404 });
+    }
+
+    if (user.role !== "admin" && exp.user_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const assignedNodes = await query(
@@ -45,7 +55,22 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const id = params.id;
+    const exp = await queryOne<{ id: number; user_id: number | null }>(
+      "SELECT id, user_id FROM experiments WHERE id = $1",
+      [id]
+    );
+    if (!exp) {
+      return NextResponse.json({ error: "Experiment not found" }, { status: 404 });
+    }
+    if (user.role !== "admin" && exp.user_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     // Free nodes
     await query(`UPDATE nodes SET current_experiment_id = NULL, status = 'IDLE' WHERE current_experiment_id = $1`, [id]);

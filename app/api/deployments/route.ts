@@ -4,8 +4,17 @@ import { getUserFromRequest } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const isAdmin = user.role === "admin";
+    const whereClause = isAdmin ? "" : "WHERE e.user_id = $1";
+    const params = isAdmin ? [] : [user.id];
+
     const deployments = await query(`
       SELECT 
         d.*,
@@ -17,9 +26,10 @@ export async function GET() {
       FROM deployments d
       JOIN experiments e ON d.experiment_id = e.id
       LEFT JOIN deployment_node_statuses dns ON dns.deployment_id = d.id
+      ${whereClause}
       GROUP BY d.id, e.name, e.firmware_original_name
       ORDER BY d.started_at DESC
-    `);
+    `, params);
 
     return NextResponse.json({ deployments });
   } catch (err: any) {
@@ -30,19 +40,26 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { experimentId } = await req.json();
 
     if (!experimentId) {
       return NextResponse.json({ error: "experimentId is required" }, { status: 400 });
     }
 
-    const exp = await queryOne<{ id: number; name: string }>(
-      "SELECT id, name FROM experiments WHERE id = $1",
+    const exp = await queryOne<{ id: number; name: string; user_id: number | null }>(
+      "SELECT id, name, user_id FROM experiments WHERE id = $1",
       [experimentId]
     );
 
     if (!exp) {
       return NextResponse.json({ error: "Experiment not found" }, { status: 404 });
+    }
+
+    if (user.role !== "admin" && exp.user_id !== user.id) {
+      return NextResponse.json({ error: "Forbidden: You do not own this experiment" }, { status: 403 });
     }
 
     // Get nodes assigned to experiment
