@@ -1,16 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { 
-  Activity, 
   RefreshCw, 
   Radio, 
-  Database, 
   User as UserIcon, 
   LogOut, 
-  Play, 
-  Check, 
-  Sparkles,
   ShieldCheck
 } from "lucide-react";
 
@@ -21,7 +16,6 @@ interface NavbarProps {
   setRefreshInterval: (interval: number) => void;
   onManualRefresh: () => void;
   isRefreshing: boolean;
-  onSimulateTelemetry: () => Promise<void>;
 }
 
 export default function Navbar({
@@ -31,21 +25,7 @@ export default function Navbar({
   setRefreshInterval,
   onManualRefresh,
   isRefreshing,
-  onSimulateTelemetry,
 }: NavbarProps) {
-  const [simulating, setSimulating] = useState(false);
-  const [simSuccess, setSimSuccess] = useState(false);
-
-  const handleSimulate = async () => {
-    setSimulating(true);
-    try {
-      await onSimulateTelemetry();
-      setSimSuccess(true);
-      setTimeout(() => setSimSuccess(false), 2500);
-    } finally {
-      setSimulating(false);
-    }
-  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#080c14]/90 backdrop-blur-md px-6 py-3.5 flex items-center justify-between">
@@ -76,30 +56,6 @@ export default function Navbar({
 
       {/* Right Controls */}
       <div className="flex items-center space-x-3">
-        {/* Quick Simulator Trigger */}
-        <button
-          onClick={handleSimulate}
-          disabled={simulating}
-          className={`px-3 py-1.5 rounded-md text-xs font-medium border flex items-center space-x-1.5 transition-all shadow-sm ${
-            simSuccess
-              ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300"
-              : "bg-slate-900/90 hover:bg-slate-800 border-slate-700/60 text-slate-200 hover:text-white"
-          }`}
-          title="Push simulated ESP32 sensor telemetry into Neon DB"
-        >
-          {simSuccess ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Telemetry Pushed!</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className={`h-3.5 w-3.5 text-amber-400 ${simulating ? "animate-spin" : ""}`} />
-              <span>{simulating ? "Transmitting..." : "Simulate Node Telemetry"}</span>
-            </>
-          )}
-        </button>
-
         {/* Polling Rate Selector */}
         <div className="hidden sm:flex items-center bg-slate-900/80 rounded-md p-1 border border-slate-800 text-xs">
           <span className="text-[10px] text-slate-400 font-medium px-2 uppercase tracking-wider">Sync:</span>

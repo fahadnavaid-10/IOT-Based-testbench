@@ -53,33 +53,65 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const nodeId = searchParams.get("nodeId");
-    const limit = parseInt(searchParams.get("limit") || "100");
+    const range = searchParams.get("range") || "24h";
+    const fromParam = searchParams.get("from");
+    const toParam = searchParams.get("to");
+    const limit = parseInt(searchParams.get("limit") || "500");
 
-    let sql = `SELECT * FROM sensor_data`;
+    const conditions: string[] = [];
     const params: any[] = [];
 
     if (nodeId && nodeId !== "ALL") {
-      sql += ` WHERE node_id = $1`;
       params.push(nodeId);
+      conditions.push(`node_id = $${params.length}`);
     }
 
-    sql += ` ORDER BY timestamp DESC LIMIT $${params.length + 1}`;
-    params.push(Math.min(limit, 500));
+    if (fromParam) {
+      const fromDate = new Date(fromParam);
+      if (!isNaN(fromDate.getTime())) {
+        params.push(fromDate.toISOString());
+        conditions.push(`timestamp >= $${params.length}`);
+      }
+    } else if (range && range !== "all") {
+      const intervalMap: Record<string, string> = {
+        "1h": "1 hour",
+        "6h": "6 hours",
+        "24h": "24 hours",
+        "7d": "7 days",
+        "30d": "30 days",
+      };
+      const interval = intervalMap[range];
+      if (interval) {
+        conditions.push(`timestamp >= NOW() - INTERVAL '${interval}'`);
+      }
+    }
 
-    const readings = await query(sql, params);
+    if (toParam) {
+      const toDate = new Date(toParam);
+      if (!isNaN(toDate.getTime())) {
+        params.push(toDate.toISOString());
+        conditions.push(`timestamp <= $${params.length}`);
+      }
+    }
 
-    // Also calculate summary statistics
-    const stats = await queryOne(`
+    const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
+
+    const readingsSql = `SELECT * FROM sensor_data${whereClause} ORDER BY timestamp DESC LIMIT $${params.length + 1}`;
+    const readingsParams = [...params, Math.min(Math.max(limit, 1), 2000)];
+    const readings = await query(readingsSql, readingsParams);
+
+    const statsSql = `
       SELECT 
         COUNT(*)::int as total_readings,
         ROUND(AVG(temperature)::numeric, 1) as avg_temp,
         ROUND(AVG(humidity)::numeric, 1) as avg_humidity,
         ROUND(AVG(light)::numeric, 1) as avg_light,
+        ROUND(AVG(battery)::numeric, 0) as avg_battery,
         MAX(temperature) as max_temp,
         MIN(temperature) as min_temp
-      FROM sensor_data
-      WHERE timestamp >= NOW() - INTERVAL '24 hours'
-    `);
+      FROM sensor_data${whereClause}
+    `;
+    const stats = await queryOne(statsSql, params);
 
     return NextResponse.json({ readings, stats });
   } catch (err: any) {

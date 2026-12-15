@@ -10,7 +10,7 @@ import {
   Sun, 
   Battery, 
   Clock,
-  Sparkles
+  Layers
 } from "lucide-react";
 import { 
   ResponsiveContainer, 
@@ -25,20 +25,35 @@ import {
 
 interface TelemetryViewProps {
   nodes: any[];
-  onSimulate: () => Promise<void>;
 }
 
-export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps) {
+type MetricOption = "all" | "temperature" | "humidity" | "light" | "battery";
+type TimeRangeOption = "1h" | "6h" | "24h" | "7d" | "30d" | "all" | "custom";
+
+export default function TelemetryView({ nodes }: TelemetryViewProps) {
   const [selectedNode, setSelectedNode] = useState<string>("ALL");
   const [readings, setReadings] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
-  const [activeMetric, setActiveMetric] = useState<"temperature" | "humidity" | "light" | "battery">("temperature");
-  const [loading, setLoading] = useState(false);
+  const [activeMetric, setActiveMetric] = useState<MetricOption>("all");
+  const [timeRange, setTimeRange] = useState<TimeRangeOption>("24h");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>("");
 
   const fetchTelemetry = async () => {
     try {
-      const url = `/api/sensor-data?nodeId=${selectedNode}&limit=100`;
-      const res = await fetch(url);
+      const params = new URLSearchParams({
+        nodeId: selectedNode,
+        limit: "1000",
+      });
+
+      if (timeRange === "custom") {
+        if (customFrom) params.set("from", new Date(customFrom).toISOString());
+        if (customTo) params.set("to", new Date(customTo).toISOString());
+      } else {
+        params.set("range", timeRange);
+      }
+
+      const res = await fetch(`/api/sensor-data?${params.toString()}`);
       const data = await res.json();
       if (data.readings) {
         setReadings(data.readings);
@@ -51,9 +66,9 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
 
   useEffect(() => {
     fetchTelemetry();
-    const interval = setInterval(fetchTelemetry, 3000);
+    const interval = setInterval(fetchTelemetry, 5000);
     return () => clearInterval(interval);
-  }, [selectedNode]);
+  }, [selectedNode, timeRange, customFrom, customTo]);
 
   // Format data for Recharts (reverse to chronological order)
   const chartData = [...readings].reverse().map((r) => {
@@ -94,7 +109,35 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Time Range Selector */}
+          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 text-xs">
+            <Clock className="h-3.5 w-3.5 text-slate-400 ml-1.5 mr-0.5" />
+            {(
+              [
+                { id: "1h", label: "1H" },
+                { id: "6h", label: "6H" },
+                { id: "24h", label: "24H" },
+                { id: "7d", label: "7D" },
+                { id: "30d", label: "30D" },
+                { id: "all", label: "All" },
+                { id: "custom", label: "Custom" },
+              ] as { id: TimeRangeOption; label: string }[]
+            ).map((r) => (
+              <button
+                key={r.id}
+                onClick={() => setTimeRange(r.id)}
+                className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                  timeRange === r.id
+                    ? "bg-cyan-600 text-white font-semibold"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
           {/* Node Filter */}
           <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300">
             <Filter className="h-3.5 w-3.5 text-slate-400" />
@@ -122,13 +165,39 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
         </div>
       </div>
 
+      {/* Custom Date/Time Range Picker */}
+      {timeRange === "custom" && (
+        <div className="flex flex-wrap items-center gap-3 bg-slate-900/70 border border-slate-800 rounded-xl px-4 py-3 text-xs">
+          <span className="text-slate-400 font-medium">Custom Range:</span>
+          <label className="flex items-center gap-2 text-slate-300">
+            <span className="text-slate-500">From</span>
+            <input
+              type="datetime-local"
+              value={customFrom}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-slate-300">
+            <span className="text-slate-500">To</span>
+            <input
+              type="datetime-local"
+              value={customTo}
+              onChange={(e) => setCustomTo(e.target.value)}
+              className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-slate-200 text-xs focus:outline-none focus:border-cyan-500"
+            />
+          </label>
+        </div>
+      )}
+
       {/* Metric Selector Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { id: "temperature", label: "Temperature", unit: "°C", icon: Thermometer, color: "#06b6d4", val: stats?.avg_temp || "25.2" },
-          { id: "humidity", label: "Relative Humidity", unit: "%", icon: Droplets, color: "#10b981", val: stats?.avg_humidity || "54.0" },
-          { id: "light", label: "Ambient Light (LDR)", unit: "Lux", icon: Sun, color: "#f59e0b", val: stats?.avg_light || "480" },
-          { id: "battery", label: "Battery Level", unit: "%", icon: Battery, color: "#8b5cf6", val: "96" },
+          { id: "all", label: "All Metrics", unit: "packets", icon: Layers, color: "#38bdf8", val: stats?.total_readings ?? readings.length },
+          { id: "temperature", label: "Temperature", unit: "°C", icon: Thermometer, color: "#06b6d4", val: stats?.avg_temp ?? "--" },
+          { id: "humidity", label: "Relative Humidity", unit: "%", icon: Droplets, color: "#10b981", val: stats?.avg_humidity ?? "--" },
+          { id: "light", label: "Ambient Light (LDR)", unit: "Lux", icon: Sun, color: "#f59e0b", val: stats?.avg_light ?? "--" },
+          { id: "battery", label: "Battery Level", unit: "%", icon: Battery, color: "#8b5cf6", val: stats?.avg_battery ?? "--" },
         ].map((m) => {
           const Icon = m.icon;
           const isSelected = activeMetric === m.id;
@@ -160,10 +229,10 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-sm font-semibold text-white tracking-tight capitalize">
-              {activeMetric} Continuous Stream
+              {activeMetric === "all" ? "All Metrics Telemetry Stream" : `${activeMetric} Continuous Stream`}
             </h2>
             <p className="text-[11px] text-slate-400">
-              Showing latest {readings.length} telemetry readings for {selectedNode === "ALL" ? "Cluster" : selectedNode}
+              Showing {readings.length} telemetry readings ({timeRange.toUpperCase()}) for {selectedNode === "ALL" ? "Cluster" : selectedNode}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -178,7 +247,10 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
               <LineChart data={chartData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey="time" stroke="#64748b" tick={{ fontSize: 10 }} />
-                <YAxis stroke="#64748b" tick={{ fontSize: 10 }} />
+                <YAxis yAxisId="left" stroke="#64748b" tick={{ fontSize: 10 }} />
+                {activeMetric === "all" && (
+                  <YAxis yAxisId="right" orientation="right" stroke="#f59e0b" tick={{ fontSize: 10 }} />
+                )}
                 <Tooltip
                   contentStyle={{
                     backgroundColor: "#0f172a",
@@ -188,20 +260,30 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "10px" }} />
-                <Line
-                  type="monotone"
-                  dataKey={activeMetric}
-                  name={activeMetric.toUpperCase()}
-                  stroke={activeMetric === "temperature" ? "#06b6d4" : activeMetric === "humidity" ? "#10b981" : activeMetric === "light" ? "#f59e0b" : "#8b5cf6"}
-                  strokeWidth={2.5}
-                  dot={{ r: 2 }}
-                  activeDot={{ r: 6 }}
-                />
+                {activeMetric === "all" ? (
+                  <>
+                    <Line yAxisId="left" type="monotone" dataKey="temperature" name="TEMP (°C)" stroke="#06b6d4" strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                    <Line yAxisId="left" type="monotone" dataKey="humidity" name="HUMIDITY (%)" stroke="#10b981" strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                    <Line yAxisId="left" type="monotone" dataKey="battery" name="BATTERY (%)" stroke="#8b5cf6" strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                    <Line yAxisId="right" type="monotone" dataKey="light" name="LIGHT (LDR)" stroke="#f59e0b" strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                  </>
+                ) : (
+                  <Line
+                    yAxisId="left"
+                    type="monotone"
+                    dataKey={activeMetric}
+                    name={activeMetric.toUpperCase()}
+                    stroke={activeMetric === "temperature" ? "#06b6d4" : activeMetric === "humidity" ? "#10b981" : activeMetric === "light" ? "#f59e0b" : "#8b5cf6"}
+                    strokeWidth={2.5}
+                    dot={{ r: 2 }}
+                    activeDot={{ r: 6 }}
+                  />
+                )}
               </LineChart>
             </ResponsiveContainer>
           ) : (
             <div className="h-full flex items-center justify-center text-xs text-slate-500">
-              No telemetry packets recorded yet.
+              No telemetry packets recorded in this time range.
             </div>
           )}
         </div>
@@ -210,13 +292,13 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
       {/* Raw Telemetry Packet Stream Table */}
       <div className="glass-panel rounded-2xl p-5 border border-slate-800">
         <div className="flex items-center justify-between mb-3.5">
-          <h2 className="text-sm font-semibold text-white tracking-tight">Recent Telemetry Ingestion Log</h2>
-          <span className="text-[10px] font-mono text-slate-500">{readings.length} Packets Buffered</span>
+          <h2 className="text-sm font-semibold text-white tracking-tight">Telemetry Ingestion History</h2>
+          <span className="text-[10px] font-mono text-slate-500">{readings.length} Packets Loaded</span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-96 overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 text-[10px] uppercase font-semibold text-slate-400">
+            <thead className="border-b border-slate-800 text-[10px] uppercase font-semibold text-slate-400 sticky top-0 bg-[#0b1120]">
               <tr>
                 <th className="pb-2.5">Packet ID</th>
                 <th className="pb-2.5">Node ID</th>
@@ -228,7 +310,7 @@ export default function TelemetryView({ nodes, onSimulate }: TelemetryViewProps)
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-mono text-slate-300">
-              {readings.slice(0, 15).map((r) => {
+              {readings.slice(0, 200).map((r) => {
                 const dt = new Date(r.timestamp);
                 const fullFormatted = `${dt.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}, ${dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
                 return (

@@ -21,9 +21,11 @@ import {
 interface NodesViewProps {
   nodes: any[];
   onRefresh: () => void;
+  userRole?: string;
 }
 
-export default function NodesView({ nodes, onRefresh }: NodesViewProps) {
+export default function NodesView({ nodes, onRefresh, userRole }: NodesViewProps) {
+  const isAdmin = userRole === "admin";
   const [filter, setFilter] = useState<string>("ALL");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newId, setNewId] = useState("");
@@ -105,15 +107,17 @@ export default function NodesView({ nodes, onRefresh }: NodesViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => setIsAddOpen(true)}
-            className="px-3.5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Register Node</span>
-          </button>
-        </div>
+        {isAdmin && (
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setIsAddOpen(true)}
+              className="px-3.5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Register Node</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Filter Chips */}
@@ -226,24 +230,26 @@ export default function NodesView({ nodes, onRefresh }: NodesViewProps) {
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between gap-2">
-                <button
-                  onClick={() => handlePing(node.node_id)}
-                  disabled={isPinging}
-                  className="flex-1 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700/80 transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <RefreshCw className={`h-3 w-3 text-cyan-400 ${isPinging ? "animate-spin" : ""}`} />
-                  <span>{isPinging ? "Transmitting..." : "Send Telemetry Pulse"}</span>
-                </button>
-                <button
-                  onClick={() => handleDelete(node.node_id)}
-                  className="p-1.5 rounded-md text-slate-500 hover:text-rose-400 hover:bg-rose-950/20 transition-colors"
-                  title="Unregister node"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              {/* Action Buttons (Admin Only) */}
+              {isAdmin && (
+                <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => handlePing(node.node_id)}
+                    disabled={isPinging}
+                    className="flex-1 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700/80 transition-colors flex items-center justify-center gap-1.5"
+                  >
+                    <RefreshCw className={`h-3 w-3 text-cyan-400 ${isPinging ? "animate-spin" : ""}`} />
+                    <span>{isPinging ? "Transmitting..." : "Send Telemetry Pulse"}</span>
+                  </button>
+                  <button
+                    onClick={() => handleDelete(node.node_id)}
+                    className="p-1.5 rounded-md text-slate-500 hover:text-rose-400 hover:bg-rose-950/20 transition-colors"
+                    title="Unregister node"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}

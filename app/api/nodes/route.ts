@@ -29,7 +29,9 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
-    // Allow admin or authenticated user to add node
+    if (!user || user.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden: Admin access required to register nodes" }, { status: 403 });
+    }
     const body = await req.json();
     const { nodeId, ipAddress, macAddress, firmwareVersion } = body;
 

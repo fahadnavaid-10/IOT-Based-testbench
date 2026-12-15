@@ -252,7 +252,7 @@ export default function DashboardView({
               </ResponsiveContainer>
             ) : (
               <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                No telemetry recorded yet. Click "Simulate Node Telemetry" above to push packets.
+                No telemetry recorded yet. Waiting for live data from connected ESP32 nodes.
               </div>
             )}
           </div>

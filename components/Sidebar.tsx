@@ -26,10 +26,12 @@ interface SidebarProps {
   currentTab: TabId;
   onSelectTab: (tab: TabId) => void;
   stats: any;
+  userRole?: string;
 }
 
-export default function Sidebar({ currentTab, onSelectTab, stats }: SidebarProps) {
-  const navItems: { id: TabId; label: string; icon: any; count?: number | string; badgeColor?: string }[] = [
+export default function Sidebar({ currentTab, onSelectTab, stats, userRole }: SidebarProps) {
+  const isAdmin = userRole === "admin";
+  const allNavItems: { id: TabId; label: string; icon: any; count?: number | string; badgeColor?: string; adminOnly?: boolean }[] = [
     { id: "dashboard", label: "Executive Overview", icon: LayoutDashboard },
     { 
       id: "nodes", 
@@ -60,8 +62,10 @@ export default function Sidebar({ currentTab, onSelectTab, stats }: SidebarProps
       count: stats?.firmwareCount || undefined,
       badgeColor: "bg-amber-950 text-amber-400 border border-amber-800/40"
     },
-    { id: "logs", label: "Audit & System Logs", icon: FileText },
+    { id: "logs", label: "Audit & System Logs", icon: FileText, adminOnly: true },
   ];
+
+  const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
 
   return (
     <aside className="w-64 border-r border-slate-800/80 bg-[#080c14]/95 flex flex-col justify-between shrink-0 p-4">

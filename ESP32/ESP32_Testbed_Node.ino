@@ -27,7 +27,7 @@ const char* WIFI_PASS = "PUT_HOTSPOT_PASSWORD_HERE";      // <-- Replace with yo
 // =========================================================================
 //  2. LIVE CLOUD BACKEND URL (VERCEL - DO NOT CHANGE UNLESS REDEPLOYED)
 // =========================================================================
-const char* SERVER_BASE = "https://iot-based-testbench-1wj3n7sip-fahadcsengineer-3242s-projects.vercel.app";
+const char* SERVER_BASE = "https://iot-based-testbench.vercel.app";
 
 // =========================================================================
 //  3. NODE IDENTIFICATION & FIRMWARE VERSION
@@ -182,12 +182,15 @@ void checkAndApplyOTA() {
     if (!err && doc["update"] == true) {
       String newVersion  = doc["version"].as<String>();
       String downloadUrl = doc["url"].as<String>();
+      http.end();
 
       Serial.printf("[OTA] New firmware (%s) found! Downloading from: %s\n", newVersion.c_str(), downloadUrl.c_str());
       Serial.println("[OTA] Flashing firmware Over-The-Air...");
 
+      WiFiClientSecure otaClient;
+      otaClient.setInsecure();
       httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-      t_httpUpdate_return ret = httpUpdate.update(client, downloadUrl);
+      t_httpUpdate_return ret = httpUpdate.update(otaClient, downloadUrl);
 
       switch (ret) {
         case HTTP_UPDATE_FAILED:
@@ -201,6 +204,7 @@ void checkAndApplyOTA() {
           Serial.println("[OTA] Update successful! Rebooting node...");
           break;
       }
+      return;
     } else {
       Serial.println("[OTA] Firmware is up to date.");
     }

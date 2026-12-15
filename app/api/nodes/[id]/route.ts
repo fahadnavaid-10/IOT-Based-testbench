@@ -30,6 +30,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user || user.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden: Admin access required to update nodes" }, { status: 403 });
+    }
     const id = params.id;
     const body = await req.json();
     const { status, ipAddress, macAddress, firmwareVersion, batteryLevel } = body;
@@ -59,6 +63,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const user = getUserFromRequest(req);
+    if (!user || user.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden: Admin access required to remove nodes" }, { status: 403 });
+    }
     const id = params.id;
     const deleted = await queryOne(
       `DELETE FROM nodes WHERE node_id = $1 OR id::text = $1 RETURNING node_id`,

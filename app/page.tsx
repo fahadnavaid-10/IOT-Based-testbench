@@ -91,25 +91,6 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [refreshInterval, loadAllData]);
 
-  // Simulate Telemetry Burst across random nodes
-  const handleSimulateBurst = async () => {
-    const targetNodes = ["NODE-001", "NODE-002", "NODE-003", "NODE-004"];
-    for (const nodeId of targetNodes) {
-      await fetch("/api/sensor-data", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nodeId,
-          temperature: parseFloat((24.0 + Math.random() * 3.5).toFixed(1)),
-          humidity: parseFloat((50.0 + Math.random() * 8.0).toFixed(1)),
-          light: Math.floor(400 + Math.random() * 200),
-          battery: Math.floor(90 + Math.random() * 10),
-        }),
-      });
-    }
-    await loadAllData();
-  };
-
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
@@ -125,12 +106,11 @@ export default function Home() {
         setRefreshInterval={setRefreshInterval}
         onManualRefresh={loadAllData}
         isRefreshing={isRefreshing}
-        onSimulateTelemetry={handleSimulateBurst}
       />
 
       <div className="flex flex-1 overflow-hidden">
         {/* Left Sidebar Navigation */}
-        <Sidebar currentTab={currentTab} onSelectTab={setCurrentTab} stats={stats} />
+        <Sidebar currentTab={currentTab} onSelectTab={setCurrentTab} stats={stats} userRole={user?.role} />
 
         {/* Main Content Pane */}
         <main className="flex-1 overflow-y-auto p-6 md:p-8">
@@ -146,7 +126,7 @@ export default function Home() {
             )}
 
             {currentTab === "nodes" && (
-              <NodesView nodes={nodes} onRefresh={loadAllData} />
+              <NodesView nodes={nodes} onRefresh={loadAllData} userRole={user?.role} />
             )}
 
             {currentTab === "experiments" && (
@@ -164,14 +144,14 @@ export default function Home() {
             )}
 
             {currentTab === "telemetry" && (
-              <TelemetryView nodes={nodes} onSimulate={handleSimulateBurst} />
+              <TelemetryView nodes={nodes} />
             )}
 
             {currentTab === "firmware" && (
               <FirmwareView firmwareList={firmwareList} onRefresh={loadAllData} />
             )}
 
-            {currentTab === "logs" && <LogsView />}
+            {currentTab === "logs" && user?.role === "admin" && <LogsView />}
           </div>
         </main>
       </div>
