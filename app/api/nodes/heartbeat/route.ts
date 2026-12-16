@@ -65,6 +65,33 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Complete any IN_PROGRESS OTA deployment for this node once it checks in after flashing
+    const activeDns = await query<{ deployment_id: number }>(
+      `UPDATE deployment_node_statuses dns
+       SET progress = 100, status = 'SUCCESS', updated_at = NOW()
+       FROM deployments d
+       WHERE dns.deployment_id = d.id
+         AND d.status = 'IN_PROGRESS'
+         AND dns.node_id = $1
+         AND dns.status IN ('DOWNLOADING', 'FLASHING')
+       RETURNING dns.deployment_id`,
+      [cleanId]
+    );
+
+    for (const row of activeDns) {
+      const pending = await queryOne<{ count: string }>(
+        `SELECT COUNT(*)::text as count FROM deployment_node_statuses
+         WHERE deployment_id = $1 AND status NOT IN ('SUCCESS', 'FAILED')`,
+        [row.deployment_id]
+      );
+      if (pending && parseInt(pending.count) === 0) {
+        await query(
+          `UPDATE deployments SET status = 'SUCCESS', completed_at = NOW() WHERE id = $1`,
+          [row.deployment_id]
+        );
+      }
+    }
+
     return NextResponse.json({
       success: true,
       nodeId: cleanId,

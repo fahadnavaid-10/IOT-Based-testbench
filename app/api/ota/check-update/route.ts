@@ -29,12 +29,21 @@ export async function GET(req: NextRequest) {
         );
 
         if (fw && fw.version !== currentVersion) {
+          await query(
+            `UPDATE deployment_node_statuses dns
+             SET progress = 25, status = 'DOWNLOADING', updated_at = NOW()
+             FROM deployments d
+             WHERE dns.deployment_id = d.id
+               AND d.status = 'IN_PROGRESS'
+               AND dns.node_id = $1`,
+            [nodeId]
+          );
           const host = req.headers.get("host") || "localhost:3000";
           const protocol = req.headers.get("x-forwarded-proto") || "http";
           return NextResponse.json({
             update: true,
             version: fw.version,
-            url: `${protocol}://${host}/api/ota/download?id=${fw.id}`,
+            url: `${protocol}://${host}/api/ota/download?id=${fw.id}&nodeId=${encodeURIComponent(nodeId)}`,
             message: `New firmware update available for experiment ${activeExp.id}`,
           });
         }
@@ -47,12 +56,24 @@ export async function GET(req: NextRequest) {
     );
 
     if (latestFw && latestFw.version !== currentVersion) {
+      if (nodeId) {
+        await query(
+          `UPDATE deployment_node_statuses dns
+           SET progress = 25, status = 'DOWNLOADING', updated_at = NOW()
+           FROM deployments d
+           WHERE dns.deployment_id = d.id
+             AND d.status = 'IN_PROGRESS'
+             AND dns.node_id = $1`,
+          [nodeId]
+        );
+      }
       const host = req.headers.get("host") || "localhost:3000";
       const protocol = req.headers.get("x-forwarded-proto") || "http";
+      const nodeParam = nodeId ? `&nodeId=${encodeURIComponent(nodeId)}` : "";
       return NextResponse.json({
         update: true,
         version: latestFw.version,
-        url: `${protocol}://${host}/api/ota/download?id=${latestFw.id}`,
+        url: `${protocol}://${host}/api/ota/download?id=${latestFw.id}${nodeParam}`,
       });
     }
 

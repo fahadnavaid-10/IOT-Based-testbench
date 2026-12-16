@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { queryOne } from "@/lib/db";
+import { query, queryOne } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +8,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     const version = searchParams.get("version");
+    const nodeId = searchParams.get("nodeId");
 
     let fw: { id: number; version: string; filename: string; bin_data: Buffer | null; file_size: number } | null = null;
 
@@ -30,6 +31,18 @@ export async function GET(req: NextRequest) {
 
     if (!fw || !fw.bin_data) {
       return new NextResponse("Firmware binary not found", { status: 404 });
+    }
+
+    if (nodeId) {
+      await query(
+        `UPDATE deployment_node_statuses dns
+         SET progress = 75, status = 'FLASHING', updated_at = NOW()
+         FROM deployments d
+         WHERE dns.deployment_id = d.id
+           AND d.status = 'IN_PROGRESS'
+           AND dns.node_id = $1`,
+        [nodeId]
+      );
     }
 
     const filename = fw.filename || `firmware_${fw.version}.bin`;
